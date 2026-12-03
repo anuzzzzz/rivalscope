@@ -1,0 +1,26 @@
+<div style="color:#8A8A8E;margin-bottom:10px"><span style="color:#4ADE80">✓</span> searched the web · {{ disc.sources|length }} sources · found {{ disc.competitors|length }} candidates · category: <span style="color:#F5F5F4">{{ disc.category }}</span></div>
+<form method="post" action="/scan" style="display:flex;flex-direction:column;gap:6px">
+<input type="hidden" name="query" value="{{ query }}">
+<input type="hidden" name="category" value="{{ disc.category }}">
+<input type="hidden" name="your_url" value="{{ your_url }}">
+<input type="hidden" name="you_name" value="{{ disc.you.name if disc.you else '' }}">
+<div><span style="color:#4ADE80">?</span> <span style="color:#F5F5F4;font-weight:700">Which are real competitors?</span> <span class="c-muted">(click to toggle · 3–4 works best)</span></div>
+{% for c in disc.competitors %}
+<label class="opt">
+<input type="checkbox" name="picks" value="{{ c.name }}||{{ c.url }}" {{ 'checked' if loop.index <= 4 }}>
+<span class="box"></span>
+<span style="display:flex;flex-direction:column">
+<span><span style="color:#F5F5F4;font-weight:700">{{ c.name }}</span> <a class="u c-muted" href="{{ c.url }}" target="_blank" rel="noopener">{{ c.domain }}</a> <span style="color:{{ '#22D3EE' if c.type == 'direct' else '#8A8A8E' }}">[{{ c.type }}]</span>{% if c.confidence is number %} <span class="c-muted">{{ (c.confidence * 100)|int }}%</span>{% endif %}</span>
+<span class="c-muted">  └ {{ c.why }}</span>
+</span>
+</label>
+{% endfor %}
+{% include "_manual.html" %}
+{% if your_url %}
+<label class="opt"><input type="checkbox" name="include_you" value="1" checked><span class="box"></span><span>include <span style="color:#F5F5F4">{{ your_url }}</span> (you) in the comparison</span></label>
+{% endif %}
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;border-top:1px dashed #26272B;padding-top:16px;margin-top:8px">
+<button class="btn" type="submit">↵ run scan</button>
+<span class="c-muted">12 channels each · ~2–4 min · ~20 serpapi searches</span>
+</div>
+</form>

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}rivalscope · new scan{% endblock %}
+{% block chrome %}rivalscope — new scan{% endblock %}
+{% block tabs %}
+<nav class="tabs" aria-label="Sections"><a class="tab on" href="/new">+ new scan</a><a class="tab right" href="/scans">scans</a></nav>
+{% endblock %}
+{% block body %}
+<pre style="margin:0;color:#FFB020;font-family:inherit;font-size:12px;line-height:1.25;font-weight:700"> ___ _          _  ___
+| _ (_)_ ____ _| |/ __| __ ___ _ __  ___
+|   / \ V / _` | |\__ \/ _/ _ \ '_ \/ -_)
+|_|_\_|\_/\__,_|_||___/\__\___/ .__/\___|
+                              |_|        competitor intelligence · v0.2</pre>
+<form hx-post="/discover" hx-target="#candidates" hx-indicator="#searching" style="display:flex;flex-direction:column;gap:14px;max-width:900px">
+<div>
+<label for="q"><span style="color:#4ADE80">?</span> <span style="color:#F5F5F4;font-weight:700">What do you sell?</span> <span class="c-muted">(a keyword or one line)</span></label>
+<div class="field"><span style="color:#FFB020">›</span><input id="q" name="query" required placeholder="e.g. RL environments for training AI agents"></div>
+</div>
+<div>
+<label for="u"><span style="color:#4ADE80">?</span> <span style="color:#F5F5F4;font-weight:700">Your website</span> <span class="c-muted">(optional, adds you to the comparison)</span></label>
+<div class="field"><span style="color:#FFB020">›</span><input id="u" name="your_url" placeholder="yourcompany.com"></div>
+</div>
+<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+<button class="btn" type="submit">↵ find competitors</button>
+<span id="searching" class="htmx-indicator c-muted">searching the web with claude… ~30s <span class="cursor"></span></span>
+{% if not llm_ok %}<span class="err">[!!] ANTHROPIC_API_KEY missing: discovery is off, add competitors manually</span>{% endif %}
+</div>
+</form>
+<div id="candidates" style="max-width:1000px">
+{% if not llm_ok %}{% include "_manual.html" %}{% endif %}
+</div>
+{% endblock %}

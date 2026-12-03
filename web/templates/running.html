@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}rivalscope · scanning #{{ scan_id }}{% endblock %}
+{% block chrome %}rivalscope — scan #{{ scan_id }} — running{% endblock %}
+{% block body %}
+<div class="prompt"><span class="tilde">~</span> <span class="dollar">$</span> <span class="cmd">rivalscope scan</span> <span class="flag">--category</span> "{{ scan.category }}" <span class="flag">--rivals</span> {{ scan.companies|length }}</div>
+<div class="c-muted">{% for c in scan.companies %}{{ c.name }}{{ ' · ' if not loop.last }}{% endfor %}</div>
+<div id="log" hx-get="/scan/{{ scan_id }}/progress" hx-trigger="load, every 2s" hx-swap="innerHTML">
+<div class="c-muted">starting… <span class="cursor"></span></div>
+</div>
+{% endblock %}

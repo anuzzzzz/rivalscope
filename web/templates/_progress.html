@@ -1,0 +1,8 @@
+{% set filled = (pct * 40 / 100)|int %}
+<div style="white-space:pre"><span style="color:#FFB020">{{ '█' * filled }}</span><span style="color:#2E2F33">{{ '░' * (40 - filled) }}</span> {{ pct }}% · {{ elapsed }}s</div>
+<div style="margin-top:10px;display:flex;flex-direction:column">
+{% for line in st.lines[-28:] %}
+<div>{% if line.startswith('!!') %}<span class="err">[!!]</span> {{ line[3:] }}{% else %}<span style="color:#4ADE80">[ok]</span> <span style="color:#A8A29E">{{ line|lower }}</span>{% endif %}</div>
+{% endfor %}
+{% if st.done %}<div style="color:#4ADE80;margin-top:8px">✓ scan complete · opening dashboard…</div>{% else %}<div class="c-muted" style="margin-top:6px">collecting… <span class="cursor"></span></div>{% endif %}
+</div>

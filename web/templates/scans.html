@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}rivalscope · scans{% endblock %}
+{% block chrome %}rivalscope — saved scans{% endblock %}
+{% block tabs %}
+<nav class="tabs" aria-label="Sections"><a class="tab on" href="/scans">scans</a><a class="tab right" href="/new">+ new scan</a></nav>
+{% endblock %}
+{% block body %}
+<div class="prompt"><span class="tilde">~</span> <span class="dollar">$</span> <span class="cmd">rivalscope ls</span></div>
+<section class="panel"><div class="t">
+<div class="tr head" style="grid-template-columns:70px 170px 2fr 3fr"><span>id</span><span>when</span><span>category</span><span>companies</span></div>
+{% for s in scans %}
+<a class="tr" style="grid-template-columns:70px 170px 2fr 3fr" href="/scan/{{ s.id }}"><span style="color:#FFB020">#{{ s.id }}</span><span class="c-muted">{{ s.created_at|when }}</span><span style="color:#F5F5F4">{{ s.category or s.query }}</span><span class="c-muted">{% for c in s.companies %}{{ c.name }}{{ ', ' if not loop.last }}{% endfor %}</span></a>
+{% else %}<div class="note">no scans yet · <a class="u" href="/new">start one</a></div>{% endfor %}
+</div></section>
+{% endblock %}

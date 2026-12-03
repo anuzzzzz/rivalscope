@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}rivalscope · {{ section }} · {{ scan.category }}{% endblock %}
+{% block chrome %}rivalscope — scan #{{ scan_id }} — {{ scan.category }}{% endblock %}
+
+{% macro val(c) -%}
+{%- set cls = 'c-lead' if c.lead else ('c-muted' if c.muted else '') -%}
+{%- if c.url %}<a class="u {{ cls }}" href="{{ c.url }}" target="_blank" rel="noopener">{{ '▲ ' if c.lead }}{{ c.v }}</a>
+{%- else %}<span class="{{ cls }}">{{ '▲ ' if c.lead }}{{ c.v }}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro item(i) -%}
+<div class="it">
+{% if i.url %}<a class="u" href="{{ i.url }}" target="_blank" rel="noopener">{{ i.title or '(untitled)' }}</a>{% else %}{{ i.title or '(untitled)' }}{% endif %}
+{% if i.source or i.date %}<div class="meta">{{ i.source }}{{ ' · ' if i.source and i.date }}{{ i.date }}</div>{% endif %}
+{% if i.snippet %}<div class="snip">{{ i.snippet[:220] }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro panel(p) %}
+{% if p.kind == 'cmd' %}
+<div class="prompt cmdline"><span class="tilde">~</span> <span class="dollar">$</span> <span class="cmd">{{ p.text }}</span></div>
+
+{% elif p.kind == 'brief' %}
+<section class="panel brief {{ 'accent' if p.accent }}"><div class="ph">── {{ p.title|upper }} ──<span class="sub">written by claude</span></div><div class="pb">{{ p.html|safe }}</div></section>
+
+{% elif p.kind == 'bars' %}
+<section class="panel"><div class="ph">{{ p.title }}<span class="sub">· {{ p.sub }}</span></div><div class="pb">
+{% for r in p.rows %}<div class="barrow"><span style="color:#A8A29E">{{ r.name }}</span><span><span style="color:{{ r.color }}">{{ r.bar }}</span><span class="trk">{{ r.rest }}</span>  {{ r.label }}</span></div>
+{% else %}<div class="c-muted">[--] no data yet</div>{% endfor %}
+</div></section>
+
+{% elif p.kind == 'table' %}
+{% set n = p.cols|length %}
+{% set tpl = ('3fr' if p.wide_label else '170px') ~ ' repeat(' ~ n ~ ',minmax(0,1fr))' %}
+<section class="panel"><div class="t">
+<div class="ph">{{ p.title }}{% if p.sub %}<span class="sub">· {{ p.sub }}</span>{% endif %}</div>
+<div class="tr head" style="grid-template-columns:{{ tpl }}"><span>{{ 'prompt' if p.wide_label else ('signal' if p.colored_cols else 'brand') }}</span>
+{% for col in p.cols %}<span style="{% if p.col_colors %}color:{{ p.col_colors[loop.index0] }}{% endif %}">{{ col }}</span>{% endfor %}</div>
+{% for r in p.rows %}
+<div class="tr" style="grid-template-columns:{{ tpl }}">
+<span class="lbl" {% if r.color %}style="color:{{ r.color }}"{% endif %}>{{ r.label }}</span>
+{% for c in r.cells %}<span>{{ val(c) }}</span>{% endfor %}
+</div>
+{% else %}<div class="note">[--] nothing collected yet</div>{% endfor %}
+{% if p.note %}<div class="note">{{ p.note }}</div>{% endif %}
+</div></section>
+
+{% elif p.kind == 'cards' %}
+<section class="panel"><div class="ph">{{ p.title }}{% if p.sub %}<span class="sub">· {{ p.sub }}</span>{% endif %}</div>
+<div class="cards">
+{% for c in p.cards %}
+<div class="card">
+<span class="nm" style="color:{{ c.color }}">■ {{ c.name }}</span>
+{% if c.status %}<span class="st {{ 'err' if c.status.startswith('[!!]') }}">{{ c.status }}</span>{% endif %}
+{% if c.metrics %}<div class="kv">{% for k, v in c.metrics %}<span>{{ k|lower }}: <b>{{ v }}</b></span>{% endfor %}</div>{% endif %}
+{% for title, values in c.lists %}{% if values %}<div class="lst"><div class="lt" style="padding:0">{{ title }}</div>{% for v in values[:15] %}<div>{{ v }}</div>{% endfor %}</div>{% endif %}{% endfor %}
+{% for i in c['items'] %}{{ item(i) }}{% endfor %}
+{% if c.note %}<span class="c-muted" style="font-size:12px">{{ c.note }}</span>{% endif %}
+{% if c.links %}<div class="links">{% for l in c.links %}{% if l.url %}<a class="u" href="{{ l.url }}" target="_blank" rel="noopener">{{ l.label }}</a>{% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% endfor %}
+</div></section>
+
+{% elif p.kind == 'feed' %}
+<section class="panel"><div class="ph">{{ p.title }}{% if p.sub %}<span class="sub">· {{ p.sub }}</span>{% endif %}</div><div class="pb feed">
+{% for l in p.lines %}<div><span style="color:#4ADE80">+</span> <span class="c-muted">[{{ l.tag }}]</span> <span style="color:{{ l.color }}">{{ l.who }}</span> {{ l.text }}</div>
+{% else %}<div class="c-muted">nothing to compare yet <span class="cursor"></span></div>{% endfor %}
+</div></section>
+
+{% elif p.kind == 'grid' %}
+<div class="grid2">{% for q in p.panels %}{{ panel(q) }}{% endfor %}</div>
+
+{% elif p.kind == 'track' %}
+<section class="panel track" id="track">
+<div class="ph">tracking
+{% if p.running %}<span class="sub c-lead">● {{ p.running.tier }} check running · {{ p.running.msg }}</span>
+{% elif p.active %}<span class="sub"><span style="color:#4ADE80">●</span> on · daily at {{ '%02d' % p.hour }}:00 · weekly deep check {{ p.weekly_in }}</span>
+{% else %}<span class="sub">○ paused</span>{% endif %}</div>
+<div class="pb trackbody"
+  {% if p.running %}hx-get="/scan/{{ scan_id }}/track-status" hx-trigger="every 3s" hx-target="#track" hx-select="#track" hx-swap="outerHTML"{% endif %}>
+<div class="kv"><span>last daily: <b>{{ p.last_daily }}</b></span><span>last weekly: <b>{{ p.last_weekly }}</b></span>
+<span class="c-muted">daily = website pages, news, jobs, youtube, podcasts, hn, github, blog, emails · weekly adds social, ads, keywords, ai answers, reddit, funding, reviews</span></div>
+<div class="actions">
+<form method="post" action="/scan/{{ scan_id }}/refresh"><input type="hidden" name="tier" value="daily"><button class="btn" type="submit" {{ 'disabled' if p.running }}>▶ run daily check</button></form>
+<form method="post" action="/scan/{{ scan_id }}/refresh"><input type="hidden" name="tier" value="weekly"><button class="btn ghost" type="submit" {{ 'disabled' if p.running }}>▶ run weekly deep check</button></form>
+<form method="post" action="/scan/{{ scan_id }}/track"><input type="hidden" name="active" value="{{ '0' if p.active else '1' }}"><button class="btn ghost" type="submit">{{ '❚❚ pause tracking' if p.active else '▶ resume tracking' }}</button></form>
+</div>
+</div></section>
+
+{% elif p.kind == 'chips' %}
+<div class="chips">
+{% for group, values in p.groups %}
+<div class="chipgroup"><span class="c-muted">--{{ group }}</span>
+{% set cur = p.params[group]|string %}
+{% if group != 'days' %}<a class="chip {{ 'on' if not cur }}" href="{{ p.base }}?{% for k, v in p.params.items() if k != group %}{{ k }}={{ v|urlencode }}&{% endfor %}">all</a>{% endif %}
+{% for v in values %}<a class="chip {{ 'on' if cur == v|string }}" href="{{ p.base }}?{% for k, x in p.params.items() if k != group %}{{ k }}={{ x|urlencode }}&{% endfor %}{{ group }}={{ v|urlencode }}">{{ v|lower }}{{ 'd' if group == 'days' }}</a>{% endfor %}
+</div>
+{% endfor %}
+</div>
+
+{% elif p.kind == 'timeline' %}
+<section class="panel"><div class="ph">{{ p.title }}{% if p.sub %}<span class="sub">· {{ p.sub }}</span>{% endif %}</div><div class="pb tl">
+{% for d in p.days %}
+<div class="tlday">── {{ d.label }} ──</div>
+{% for l in d.lines %}
+<details class="tlrow">
+<summary><span class="c-muted">{{ l.time }}</span> <span style="color:{{ l.mcolor }}">{{ l.mark }}</span> <span class="who" style="color:{{ l.color }}">{{ l.who }}</span> <span class="chan">[{{ l.channel|lower }}]</span> <span class="tt">{{ l.title }}</span>{% if l.url %} <a class="u c-muted" href="{{ l.url }}" target="_blank" rel="noopener" onclick="event.stopPropagation()">↗</a>{% endif %}</summary>
+{% if l.detail or l.date %}<div class="tldetail">{% if l.date %}<div class="c-muted">dated {{ l.date }}</div>{% endif %}{% if l.detail %}<pre>{{ l.detail }}</pre>{% endif %}</div>{% endif %}
+</details>
+{% endfor %}
+{% else %}<div class="c-muted">no movements yet <span class="cursor"></span></div>{% endfor %}
+</div></section>
+
+{% elif p.kind == 'log' %}
+<details class="panel runlog"><summary class="ph">{{ p.title }}<span class="sub">· {{ p.lines|length }} steps · click to expand</span></summary>
+<div class="pb feed">{% for l in p.lines %}<div><span class="{{ 'err' if 'failed' in l else 'c-muted' }}">{{ '[!!]' if 'failed' in l else '[ok]' }}</span> {{ l }}</div>{% endfor %}</div></details>
+{% endif %}
+{% endmacro %}
+
+{% block tabs %}
+<nav class="tabs" aria-label="Sections">
+{% for key, label in sections %}
+<a class="tab {{ 'on' if key == section }}" href="/scan/{{ scan_id }}{{ '' if key == 'today' else '/' ~ key }}">[{{ loop.index }}] {{ label }}</a>
+{% endfor %}
+<a class="tab right" href="/scans">scans</a>
+<a class="tab" style="color:#FFB020" href="/new">+ new scan</a>
+</nav>
+{% endblock %}
+
+{% block body %}
+<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start">
+<div class="prompt"><span class="tilde">~</span> <span class="dollar">$</span> <span class="cmd">rivalscope scan</span> <span class="flag">--category</span> "{{ scan.category }}" <span class="flag">--rivals</span> {{ ctx.companies|length }}<br>
+<span class="c-muted">✓ first scanned {{ scan.created_at|when }} · {{ ctx.companies|length }} companies · 17 sources{% if last_run %} · last refreshed {{ last_run|when }}{% endif %}</span></div>
+<form method="post" action="/scan/{{ scan_id }}/rerun"><button class="btn ghost" type="submit">↻ re-run scan</button></form>
+</div>
+{% if live %}<div class="c-lead">scan still running · <a class="u" href="/scan/{{ scan_id }}/running">watch the log</a></div>{% endif %}
+<div class="legend">{% for c in ctx.companies %}<span><span style="color:{{ c.color }}">■</span> <a class="u" style="color:#F5F5F4" href="{{ c.url }}" target="_blank" rel="noopener">{{ c.name }}</a>{{ ' (you)' if c.is_you }}</span>{% endfor %}</div>
+{% for p in panels %}{{ panel(p) }}{% endfor %}
+<div class="c-muted">─── end of {{ section }} <span class="cursor"></span></div>
+{% endblock %}

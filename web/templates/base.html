@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}rivalscope{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body>
+<div class="wrap">
+<div class="win">
+<div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+<span class="title">{% block chrome %}rivalscope{% endblock %}</span>
+<span class="sources" style="font-size:11px">{% for name, ok in sources %}<span style="color:{{ '#4ADE80' if ok else '#57534E' }}">{{ name }}{{ ' ✓' if ok else ' ✗' }}</span>{% endfor %}</span>
+</div>
+{% block tabs %}{% endblock %}
+<div class="body">
+{% block body %}{% endblock %}
+</div>
+</div>
+</div>
+</body>
+</html>
