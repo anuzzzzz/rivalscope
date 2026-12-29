@@ -4,7 +4,9 @@
 hires, funding, press, and whether AI assistants recommend them over you, in one terminal-style
 dashboard that refreshes itself every day.
 
-<!-- demo video -->
+[![Watch the demo](docs/demo.jpg)](https://drive.google.com/file/d/1jRHJ0jWzfmpJbHiCpAPqClrFgzfhukwH/view)
+
+**[Watch the 3-minute demo](https://drive.google.com/file/d/1jRHJ0jWzfmpJbHiCpAPqClrFgzfhukwH/view)** · [full-quality file](docs/demo.mp4)
 
 ## Why I built it
 
