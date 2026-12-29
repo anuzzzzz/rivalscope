@@ -80,6 +80,7 @@
   {% if p.running %}hx-get="/scan/{{ scan_id }}/track-status" hx-trigger="every 3s" hx-target="#track" hx-select="#track" hx-swap="outerHTML"{% endif %}>
 <div class="kv"><span>last daily: <b>{{ p.last_daily }}</b></span><span>last weekly: <b>{{ p.last_weekly }}</b></span>
 <span class="c-muted">daily = website pages, news, jobs, youtube, podcasts, hn, github, blog, emails · weekly adds social, ads, keywords, ai answers, reddit, funding, reviews</span></div>
+{% if p.note %}<div class="c-lead">[!!] {{ p.note }}</div>{% endif %}
 <div class="actions">
 <form method="post" action="/scan/{{ scan_id }}/refresh"><input type="hidden" name="tier" value="daily"><button class="btn" type="submit" {{ 'disabled' if p.running }}>▶ run daily check</button></form>
 <form method="post" action="/scan/{{ scan_id }}/refresh"><input type="hidden" name="tier" value="weekly"><button class="btn ghost" type="submit" {{ 'disabled' if p.running }}>▶ run weekly deep check</button></form>

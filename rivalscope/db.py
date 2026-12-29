@@ -53,6 +53,15 @@ create table if not exists events(
     detected_at real
 );
 create index if not exists events_scan on events(scan_id, detected_at);
+create index if not exists events_item on events(scan_id, company, module, title);
+create table if not exists seen_items(
+    scan_id integer,
+    company text,
+    module text,
+    item_key text,
+    first_seen real,
+    primary key (scan_id, company, module, item_key)
+);
 """
 
 
@@ -159,9 +168,35 @@ def add_events(run_id: int, scan_id: int, events: list[dict]):
               e["title"], e.get("url", ""), e.get("detail", ""), e.get("item_date", ""), now) for e in events])
 
 
+def seen_items(scan_id: int, company: str, module: str) -> set:
+    """Keys of every item this source has ever returned for this company."""
+    with conn() as c:
+        return {r[0] for r in c.execute("select item_key from seen_items where scan_id=? and company=? and module=?",
+                                        (scan_id, company, module))}
+
+
+def mark_seen(scan_id: int, company: str, module: str, keys):
+    now = time.time()
+    with conn() as c:
+        c.executemany("insert or ignore into seen_items values (?,?,?,?,?)",
+                      [(scan_id, company, module, k, now) for k in keys if k])
+
+
+def event_urls(scan_id: int, company: str, module: str) -> set:
+    with conn() as c:
+        return {r[0] for r in c.execute("select url from events where scan_id=? and company=? and module=? and "
+                                        "kind='new' and url!=''", (scan_id, company, module))}
+
+
+# The same item reported twice is shown once, on the day it was first reported.
+FIRST_REPORT = """ and not (kind='new' and exists (
+    select 1 from events p where p.scan_id=e.scan_id and p.company=e.company and p.module=e.module
+    and p.title=e.title and p.kind='new' and p.url=e.url and (e.url!='' or p.detail=e.detail) and p.id<e.id))"""
+
+
 def get_events(scan_id: int, since: float = 0, company: str | None = None, channel: str | None = None,
                limit: int = 500) -> list[dict]:
-    q, args = "select * from events where scan_id=? and detected_at>=?", [scan_id, since]
+    q, args = "select * from events e where scan_id=? and detected_at>=?" + FIRST_REPORT, [scan_id, since]
     if company:
         q, args = q + " and company=?", args + [company]
     if channel:

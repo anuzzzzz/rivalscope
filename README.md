@@ -58,6 +58,11 @@ Each refresh is compared with the previous data (`rivalscope/events.py`); differ
 the **today** page and in the optional Slack / email digest. Page changes are summarised by Claude
 ("Pro plan $49 → $59/mo"). A source seen for the first time saves a baseline and reports nothing.
 
+**When something is down.** Without an internet connection a check doesn't start, and it is tried again every
+5 minutes. A source that can't be reached keeps its last good data instead of being saved as empty, and an item
+is only ever reported as new once. A summary that can't be written keeps its last version and is retried on the
+next check.
+
 Run checks by hand or from cron/launchd when the app isn't open:
 ```bash
 uv run python -m rivalscope.tracking 2 daily        # scan 2, daily tier (add --no-digest to skip Slack/email)
@@ -98,6 +103,12 @@ The X scraper returns little or nothing on the free plan; LinkedIn works.
 
 Every module returns the same shape (`modules/base.py`), so adding a source = one new file + one
 line in `pipeline.py`.
+
+## Tests
+
+```bash
+uv run python -W ignore -m unittest discover tests
+```
 
 ## MVP caveats
 - Reddit's own API is closed to unauthenticated/commercial use, so Reddit comes via Google or Claude search.

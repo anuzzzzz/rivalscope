@@ -16,7 +16,7 @@ from datetime import datetime
 import markdown as md
 
 from rivalscope import config, db, tracking
-from rivalscope.pipeline import LABELS
+from rivalscope.pipeline import FAILED_BRIEF, LABELS
 
 PALETTE = ["#22D3EE", "#FB923C", "#4ADE80", "#E879F9", "#FACC15", "#60A5FA", "#F87171"]
 SECTIONS = [
@@ -79,7 +79,8 @@ class Ctx:
         return (self.res.get(module) or {}).get(name) or {}
 
     def brief(self, module: str) -> str:
-        return ((self.res.get(module) or {}).get("__brief__") or {}).get("text", "")
+        text = ((self.res.get(module) or {}).get("__brief__") or {}).get("text", "")
+        return "" if text.startswith(FAILED_BRIEF) else text
 
     def market(self, module: str) -> dict:
         return (self.res.get(module) or {}).get("__market__") or {}
@@ -194,7 +195,7 @@ def diff_feed(ctx):
 
 def overview(ctx):
     P = []
-    exec_text = ((ctx.res.get("executive") or {}).get("__brief__") or {}).get("text", "")
+    exec_text = ctx.brief("executive")
     if exec_text:
         P.append({"kind": "brief", "title": "executive brief", "html": md.markdown(exec_text, extensions=["extra"]), "accent": True})
 
@@ -553,7 +554,8 @@ def tracker(ctx):
     t = db.get_tracking(sid)
     live = tracking.running(sid)
     runs = db.list_runs(sid, 5)
-    info = {"active": bool(t and t["active"]), "hour": (t or {}).get("daily_hour", 7),
+    info = {"note": (tracking.STATUS.get(sid) or {}).get("note", ""),
+            "active": bool(t and t["active"]), "hour": (t or {}).get("daily_hour", 7),
             "last_daily": _ago((t or {}).get("last_daily")), "last_weekly": _ago((t or {}).get("last_weekly")),
             "running": live, "runs": runs}
     if t:

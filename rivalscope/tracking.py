@@ -15,10 +15,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-from . import db, digest, llm
+from . import db, digest, http, llm
 from . import events as ev
 from .modules import aeo, summarize, website
-from .pipeline import LABELS, PER_COMPANY, _safe, _safe_text, write_briefs
+from .pipeline import LABELS, PER_COMPANY, _safe, _safe_text, briefs_to_retry, write_briefs
 
 DAILY = ["pages", "news", "hiring", "youtube", "podcasts", "launches", "github", "blog", "newsletters"]
 WEEKLY_ONLY = ["website", "social", "ads", "seo", "reddit", "company_moves", "reviews", "aeo"]
@@ -37,11 +37,14 @@ def running(scan_id: int) -> dict | None:
 
 
 def run(scan_id: int, tier: str = "daily", notify: bool = True, progress=None) -> int | None:
-    """Returns the run id, or None if another run is in progress."""
+    """Returns the run id, or None if another run is in progress or there is no internet connection."""
     if not LOCK.acquire(blocking=False):
         return None
     STATUS[scan_id] = {"running": True, "tier": tier, "msg": "starting", "started": time.time()}
     try:
+        if not http.online():  # e.g. the Mac just woke up. The check stays due, so the scheduler tries again.
+            STATUS[scan_id]["note"] = "no internet connection, check not started"
+            return None
         return _run(scan_id, tier, notify, progress)
     finally:
         STATUS[scan_id]["running"] = False
@@ -68,7 +71,9 @@ def _run(scan_id: int, tier: str, notify: bool, progress) -> int:
             log.append(f"{LABELS.get(m, m)} · {name}: failed, kept previous data ({(new.get('note') or '')[:140]})")
             return
         try:
-            moves = ev.diff(name, m, old, new)
+            seen = _seen(scan_id, name, m, old)
+            moves = ev.diff(name, m, old, new, seen)
+            db.mark_seen(scan_id, name, m, seen | {ev.item_key(i) for i in new.get("items") or []})
         except Exception as e:
             moves = []
             log.append(f"{LABELS.get(m, m)} · {name}: change check failed ({e})"[:200])
@@ -115,10 +120,17 @@ def _run(scan_id: int, tier: str, notify: bool, progress) -> int:
     if found:
         step("Writing today's brief")
         brief = _safe_text(summarize.movements_brief, found, scan["category"], you) if llm.available() else ""
+        if brief is None:
+            log.append("Today's brief: failed")
+            brief = "The summary couldn't be written this time. Every movement is listed below."
     else:
         brief = "No movements since the last check."
-    if tier == "weekly":
-        write_briefs(scan_id, scan["category"], you, step)
+    # Weekly checks rewrite every brief; daily ones only those that couldn't be written last time.
+    retry = None if tier == "weekly" else briefs_to_retry(scan_id)
+    if retry is None or retry:
+        failed = write_briefs(scan_id, scan["category"], you, step, only=retry)
+        if failed:
+            log.append("Briefs not written, kept the last ones: " + ", ".join(failed))
     db.finish_run(run_id, len(found), brief, log)
     db.mark_ran(scan_id, tier)
     if notify:
@@ -132,6 +144,13 @@ def _run(scan_id: int, tier: str, notify: bool, progress) -> int:
             db.finish_run(run_id, len(found), brief, log)
     step(f"done · {len(found)} movements")
     return run_id
+
+
+def _seen(scan_id: int, company: str, module: str, old: dict | None) -> set:
+    """Everything this source has returned before. Scans from before seen_items existed start from the
+    movements they already reported."""
+    keys = db.seen_items(scan_id, company, module) or db.event_urls(scan_id, company, module)
+    return keys | {ev.item_key(i) for i in (old or {}).get("items") or []}
 
 
 def due(t: dict, now: datetime | None = None) -> str | None:
@@ -191,5 +210,7 @@ if __name__ == "__main__":
             db.track(sid)
         notify = "--no-digest" not in sys.argv
         rid = run(sid, tier, notify=notify, progress=lambda m: print(m, flush=True))
+        if not rid:
+            sys.exit((STATUS.get(sid) or {}).get("note") or "another check is already running")
         r = db.list_runs(sid, 1)[0]
         print(f"\nrun #{rid}: {r['n_events']} movements\n{r['brief']}")

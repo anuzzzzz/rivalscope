@@ -93,7 +93,7 @@ def run(company: dict, ctx: dict) -> dict:
             metrics["Google ads"] = len(g)
             details["Google formats"] = [f"{f}: {n}" for f, n in Counter(a["format"] for a in g).most_common()]
         except Exception as e:
-            details["Google error"] = str(e)[:200]
+            details["Google error"] = http.redact(e)[:200]
     else:
         missing.append("SERPAPI_KEY")
 
@@ -107,7 +107,7 @@ def run(company: dict, ctx: dict) -> dict:
             metrics["Meta active ads"] = len(m)
             details["Meta formats"] = [f"{f}: {n}" for f, n in Counter(a["format"] for a in m).most_common()]
         except Exception as e:
-            details["Meta error"] = str(e)[:200]
+            details["Meta error"] = http.redact(e)[:200]
     else:
         missing.append("APIFY_TOKEN")
 

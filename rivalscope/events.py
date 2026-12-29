@@ -7,6 +7,8 @@ Rules that keep the feed honest:
 - A module seen for the first time sets a baseline and produces nothing.
 - An error or missing key on either side produces nothing (and the caller keeps the old data).
 - A "new" item dated more than STALE_DAYS ago is a search re-surfacing old news, not a movement.
+- An item is new once: anything the source has ever returned before (`seen`) is not a movement, so a check
+  that came back short because of an outage can't make old items look new later.
 - More than COLLAPSE new items from one module for one company become a single summary line.
 """
 import difflib
@@ -86,8 +88,14 @@ def _importance(module: str, it: dict) -> str:
     return "low"
 
 
-def _key(it: dict) -> str:
+def item_key(it: dict) -> str:
     return (it.get("key") or it.get("url") or "").strip() or (it.get("title") or "").strip().lower()
+
+
+def _ads_down(r: dict) -> set:
+    """Ad libraries that errored in this result: they say nothing about which ads started or stopped."""
+    details = r.get("details") or {}
+    return {ch for ch, err in (("Google ads", "Google error"), ("Meta ads", "Meta error")) if err in details}
 
 
 def _stale(d: str) -> bool:
@@ -114,7 +122,7 @@ def _fmt(v):
     return f"{v:g}" if isinstance(v, float) else str(v)
 
 
-def diff(company: str, module: str, old: dict | None, new: dict | None) -> list:
+def diff(company: str, module: str, old: dict | None, new: dict | None, seen=frozenset()) -> list:
     bad = ("error", "needs_key")
     if not old or not new or old.get("status") in bad or new.get("status") in bad:
         return []
@@ -122,7 +130,7 @@ def diff(company: str, module: str, old: dict | None, new: dict | None) -> list:
         return _pages(company, old, new)
     events = []
 
-    keyf = (lambda i: f"{i.get('source')}|{i.get('title')}") if module == "aeo" else _key
+    keyf = (lambda i: f"{i.get('source')}|{i.get('title')}") if module == "aeo" else item_key
     old_items = {keyf(i): i for i in old.get("items") or []}
     new_items = {keyf(i): i for i in new.get("items") or []}
 
@@ -135,7 +143,9 @@ def diff(company: str, module: str, old: dict | None, new: dict | None) -> list:
                                   f"{ch}: '{it['title'][:90]}' now {it['snippet']} (was {before['snippet']})",
                                   "high" if ch == "AI answers" else "medium", it.get("url")))
     elif module not in ("seo", "pages"):
-        fresh = [it for k, it in new_items.items() if k and k not in old_items and not _stale(it.get("date", ""))]
+        down_before, down_now = _ads_down(old), _ads_down(new)
+        fresh = [it for k, it in new_items.items() if k and k not in old_items and k not in seen
+                 and not _stale(it.get("date", "")) and _channel(module, it) not in down_before]
         by_channel = {}
         for it in fresh:
             by_channel.setdefault(_channel(module, it), []).append(it)
@@ -150,7 +160,8 @@ def diff(company: str, module: str, old: dict | None, new: dict | None) -> list:
                     events.append(_ev(company, module, ch, "new", f"New {one}: {it['title'][:160]}",
                                       _importance(module, it), it.get("url"), it.get("snippet"), it.get("date")))
         if module == "ads":
-            gone = [it for k, it in old_items.items() if k and k not in new_items]
+            gone = [it for k, it in old_items.items()
+                    if k and k not in new_items and _channel(module, it) not in down_now]
             for ch in {_channel(module, i) for i in gone}:
                 its = [i for i in gone if _channel(module, i) == ch]
                 one, many = _noun(module, ch)
